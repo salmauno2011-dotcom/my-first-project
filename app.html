@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#16a34a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>💊 رفيق الدواء - تطبيق إدارة الأدوية الذكي</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, Tahoma, Arial, sans-serif;
+      background: #f6fbff;
+      color: #0f172a;
+      direction: rtl;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .container { display: flex; flex-direction: column; height: 100vh; }
+    .screen { display: none; flex-direction: column; height: 100vh; padding: 14px; overflow-y: auto; }
+    .screen.active { display: flex; }
+    button { font-family: inherit; cursor: pointer; }
+    input, textarea, select { font-family: inherit; }
+    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #0f172a; color: #fff; border-radius: 999px; padding: 13px 22px; font-size: 17px; font-weight: 800; z-index: 999; text-align: center; }
+    body.dark-mode { background: #1a1a2e; color: #eaeaea; }
+    .toggle-switch { display: inline-block; position: relative; width: 50px; height: 26px; }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .3s; border-radius: 34px; }
+    .toggle-slider:before { position: absolute; content: ""; height: 20px; width: 20px; left: 3px; bottom: 3px; background-color: white; transition: .3s; border-radius: 50%; }
+    input:checked + .toggle-slider { background-color: #16a34a; }
+    input:checked + .toggle-slider:before { transform: translateX(24px); }
+  </style>
+</head>
+<body>
+  <div class="container" id="app"></div>
+
+  <script src="lib/react.js"></script>
+  <script src="lib/react-dom.js"></script>
+  <script src="lib/babel.js"></script>
+
+  <script type="text/babel" data-presets="react">
+    const { useState, useEffect, useCallback, useRef } = React;
+
+
+    // 🎨 Colors
+    const G = "#16a34a", GD = "#0f7a38", B = "#1d4ed8", BD = "#163fa7", R = "#dc2626", RD = "#a80f0f";
+
+    // 🌍 I18N Dictionary
+    const I18N = {
+      ar: {
+        appName: "رفيق الدواء",
+        welcome: "أهلاً بك",
+        start: "اضغط للبدء",
+        meds: "أدويتي",
+        health: "صحتي",
+        settings: "الإعدادات",
+        language: "اللغة",
+        alarmSettings: "إعدادات المنبه",
+        alarmEnabled: "تفعيل المنبه",
+        alarmType: "نوع التنبيه",
+        defaultTone: "نغمة افتراضية",
+        userVoice: "صوت المستخدم",
+        recordVoice: "تسجيل صوت",
+        startRecording: "ابدأ التسجيل",
+        stopRecording: "إيقاف التسجيل",
+        recording: "جارٍ التسجيل...",
+        recordingSaved: "تم حفظ صوت التنبيه",
+        alarmTest: "اختبار التنبيه",
+        alarmSaved: "تم حفظ الإعدادات",
+        micPermission: "يجب السماح باستخدام الميكروفون",
+        alarmPermission: "السماح بالإشعارات",
+        alarmTitle: "حان موعد الدواء!",
+        alarmBody: "الرجاء أخذ الجرعة الآن",
+        back: "رجوع",
+        save: "حفظ",
+        cancel: "إلغاء",
+        home: "الرئيسية",
+        parent: "ولي الأمر",
+        medSchedule: "جدول الأدوية",
+        noMeds: "لا توجد أدوية بعد",
+        addMed: "إضافة دواء",
+        edit: "تعديل",
+        delete: "حذف",
+        takenDose: "تم تسجيل الجرعة",
+        medName: "اسم الدواء",
+        time: "الوقت",
+        dose: "الجرعة",
+        notes: "ملاحظات",
+        medType: "نوع الدواء",
+        color: "اللون",
+        taken: "تم أخذ الدواء اليوم",
+        medAdded: "تم إضافة الدواء",
+        medEdited: "تم تعديل الدواء",
+        deletedMed: "تم حذف الدواء",
+        todayReport: "تقرير اليوم",
+        takenText: "تم",
+        notTaken: "لم يؤخذ",
+        effectiveness: "فعالية الأدوية",
+        symptoms: "أعراض جديدة",
+        history: "التاريخ المرضي",
+        medEnabledMsg: "المنبه مفعّل",
+        medDisabledMsg: "المنبه معطّل",
+        comingSoon: "قريباً...",
+        rateEffectiveness: "قيّم فعالية الدواء",
+        selectSymptoms: "اختر الأعراض",
+        saveSymptoms: "حفظ الأعراض",
+        noSymptoms: "لا توجد أعراض",
+        symptomsList: "الحمى، السعال، الصداع، الدوار، الغثيان، الطفح الجلدي، التعب، الألم",
+        historyLog: "سجل النشاط",
+        ratedSuccessfully: "تم التقييم بنجاح",
+        enteredSymptoms: "تم حفظ الأعراض",
+        addMedication: "إضافة دواء جديد",
+        confirmDelete: "هل تريد حذف هذا الدواء؟",
+        deleteConfirm: "حذف",
+        editMedication: "تعديل الدواء",
+        medNamePlaceholder: "مثال: الأسبرين",
+        timePlaceholder: "HH:MM",
+        dosePlaceholder: "مثال: حبة واحدة",
+        notesPlaceholder: "ملاحظات اختيارية",
+        areYouSure: "هل أنت متأكد؟",
+        darkMode: "الوضع الليلي",
+        themeChanged: "تم تغيير المظهر",
+        ad: "مساحة إعلانية",
+        addHistory: "تسجيل حدث صحي",
+        eventName: "الحدث / المرض",
+        eventNamePlaceholder: "مثال: نزلة برد",
+        eventDate: "التاريخ",
+        eventTime: "الوقت (اختياري)",
+        usedMed: "الدواء المستخدم",
+        usedMedPlaceholder: "مثال: باراسيتامول",
+        medEffectiveness: "فاعلية الدواء",
+        effective: "فعّال",
+        notEffective: "غير فعّال",
+        undefined: "غير محدد",
+        saveEvent: "حفظ الحدث",
+        eventSaved: "تم حفظ الحدث",
+        addOther: "أضف عرض آخر",
+        addOtherEvent: "أضف حدثاً آخر",
+        enterName: "اكتب الاسم",
+        add: "إضافة",
+        commonDiseases: "نزلة برد، إنفلونزا، صداع، حساسية، ضغط الدم، السكري، التهاب الحلق, مغص, حموضة",
+        repeatedTimes: "تكرر",
+        times: "مرة",
+        smartTips: "تنبيهات ذكية",
+        noHistory: "لا يوجد سجل بعد",
+        avgEffectiveness: "متوسط الفاعلية",
+        medUsedTimes: "استُخدم",
+        deleteEvent: "حذف الحدث",
+        enterPin: "أدخل الرمز السري",
+        setPin: "تعيين رمز سري",
+        wrongPin: "الرمز غير صحيح",
+        unlock: "فتح",
+        pinProtect: "حماية برمز سري",
+        pinSaved: "تم حفظ الرمز السري",
+        pinRemoved: "تم إلغاء الرمز السري",
+        removePin: "إلغاء الرمز",
+        dataBackup: "النسخ الاحتياطي",
+        exportData: "تصدير البيانات",
+        importData: "استيراد البيانات",
+        exportDone: "تم تصدير البيانات بنجاح",
+        importDone: "تم استيراد البيانات بنجاح",
+        importError: "ملف غير صالح",
+        pinHint: "اتركه فارغاً لإلغاء الحماية",
+      },
+
+
+
+      en: {
+        appName: "Med Companion",
+        welcome: "Welcome",
+        start: "Tap to start",
+        meds: "My Meds",
+        health: "My Health",
+        settings: "Settings",
+        language: "Language",
+        alarmSettings: "Alarm settings",
+        alarmEnabled: "Enable alarm",
+        alarmType: "Alarm type",
+        defaultTone: "Default tone",
+        userVoice: "User voice",
+        recordVoice: "Record voice",
+        startRecording: "Start recording",
+        stopRecording: "Stop recording",
+        recording: "Recording...",
+        recordingSaved: "Voice alarm saved",
+        alarmTest: "Test alarm",
+        alarmSaved: "Settings saved",
+        micPermission: "Allow microphone permission",
+        alarmPermission: "Allow notifications",
+        alarmTitle: "Medication time!",
+        alarmBody: "Please take the dose now",
+        back: "Back",
+        save: "Save",
+        cancel: "Cancel",
+        home: "Home",
+        parent: "Parent",
+        medSchedule: "Medication Schedule",
+        noMeds: "No medications yet",
+        addMed: "Add medication",
+        edit: "Edit",
+        delete: "Delete",
+        takenDose: "Dose recorded",
+        medName: "Medication name",
+        time: "Time",
+        dose: "Dose",
+        notes: "Notes",
+        medType: "Medication type",
+        color: "Color",
+        taken: "Medication taken today",
+        medAdded: "Medication added",
+        medEdited: "Medication updated",
+        deletedMed: "Medication deleted",
+        todayReport: "Today report",
+        takenText: "Taken",
+        notTaken: "Not taken",
+        effectiveness: "Medication Effectiveness",
+        symptoms: "New Symptoms",
+        history: "Medical History",
+        medEnabledMsg: "Alarm enabled",
+        medDisabledMsg: "Alarm disabled",
+        comingSoon: "Coming soon...",
+        rateEffectiveness: "Rate medication effectiveness",
+        selectSymptoms: "Select symptoms",
+        saveSymptoms: "Save symptoms",
+        noSymptoms: "No symptoms",
+        symptomsList: "Fever, Cough, Headache, Dizziness, Nausea, Rash, Fatigue, Pain",
+        historyLog: "Activity log",
+        ratedSuccessfully: "Rated successfully",
+        enteredSymptoms: "Symptoms saved",
+        addMedication: "Add new medication",
+        confirmDelete: "Delete this medication?",
+        deleteConfirm: "Delete",
+        editMedication: "Edit medication",
+        medNamePlaceholder: "Example: Aspirin",
+        timePlaceholder: "HH:MM",
+        dosePlaceholder: "Example: One tablet",
+        notesPlaceholder: "Optional notes",
+        areYouSure: "Are you sure?",
+        darkMode: "Dark mode",
+        themeChanged: "Theme changed",
+        ad: "Advertisement",
+        addHistory: "Log a health event",
+        eventName: "Event / Illness",
+        eventNamePlaceholder: "e.g. Common cold",
+        eventDate: "Date",
+        eventTime: "Time (optional)",
+        usedMed: "Medication used",
+        usedMedPlaceholder: "e.g. Paracetamol",
+        medEffectiveness: "Medication effectiveness",
+        effective: "Effective",
+        notEffective: "Not effective",
+        undefined: "Undefined",
+        saveEvent: "Save event",
+        eventSaved: "Event saved",
+        addOther: "Add another symptom",
+        addOtherEvent: "Add another event",
+        enterName: "Type the name",
+        add: "Add",
+        commonDiseases: "Common cold, Flu, Headache, Allergy, Blood pressure, Diabetes, Sore throat, Colic, Acidity",
+        repeatedTimes: "Repeated",
+        times: "time(s)",
+        smartTips: "Smart tips",
+        noHistory: "No records yet",
+        avgEffectiveness: "Avg effectiveness",
+        medUsedTimes: "Used",
+        deleteEvent: "Delete event",
+        enterPin: "Enter PIN",
+        setPin: "Set PIN",
+        wrongPin: "Wrong PIN",
+        unlock: "Unlock",
+        pinProtect: "PIN protection",
+        pinSaved: "PIN saved",
+        pinRemoved: "PIN removed",
+        removePin: "Remove PIN",
+        dataBackup: "Backup",
+        exportData: "Export data",
+        importData: "Import data",
+        exportDone: "Data exported successfully",
+        importDone: "Data imported successfully",
+        importError: "Invalid file",
+        pinHint: "Leave empty to disable protection",
+      }
+    };
+
+
+
+    // 🎨 Theme palettes (Light / Dark)
+    const THEMES = {
+      light: {
+        bg: "#f6fbff", welcomeBg: "linear-gradient(160deg,#eafaf1,#eff6ff)",
+        card: "#fff", cardBorder: "#e2ecf7", text: "#0f172a", subText: "#526174",
+        muted: "#94a3b8", chip: "#fff", chipBorder: "#d9e6f2", noteBg: "#f1f8ff",
+        adBg: "#eef4fb", adBorder: "#d9e6f2", adText: "#7b8aa0", divider: "#e2e8f0",
+      },
+      dark: {
+        bg: "#0f1525", welcomeBg: "linear-gradient(160deg,#0f1f17,#0f1830)",
+        card: "#1b2336", cardBorder: "#2c3754", text: "#e8eefc", subText: "#aab6d0",
+        muted: "#6b7894", chip: "#1b2336", chipBorder: "#2c3754", noteBg: "#162038",
+        adBg: "#1b2336", adBorder: "#2c3754", adText: "#8593b0", divider: "#2c3754",
+      }
+    };
+
+
+    // 💾 Storage Hook
+    function useStorage(key, def) {
+      const [val, setVal] = useState(() => {
+        try { const s = localStorage.getItem(key); return s ? JSON.parse(s) : def; } catch { return def; }
+      });
+      const save = useCallback((v) => {
+        setVal(v);
+        try { localStorage.setItem(key, JSON.stringify(v)); } catch {}
+      }, [key]);
+      return [val, save];
+    }
+
+    // 📱 Main App
+    function App() {
+      const [screen, setScreen] = useState("welcome");
+      const [lang, saveLang] = useStorage("rafiq_lang", "ar");
+      const [dark, saveDark] = useStorage("rafiq_dark", false);
+      const [alarmOn, saveAlarmOn] = useStorage("rafiq_alarm_on", true);
+      const [parentPin, saveParentPin] = useStorage("rafiq_parent_pin", "");
+      const [pinInput, setPinInput] = useState("");
+      const [parentUnlocked, setParentUnlocked] = useState(false);
+      const [newPin, setNewPin] = useState("");
+      const fileInputRef = useRef(null);
+
+      const [alarmType, saveAlarmType] = useStorage("rafiq_alarm_type", "tone");
+
+      const [alarmVoice, saveAlarmVoice] = useStorage("rafiq_alarm_voice", "");
+      const [alarmLog, saveAlarmLog] = useStorage("rafiq_alarm_log", {});
+      const [delayedUntil, saveDelayedUntil] = useStorage("rafiq_alarm_delay", {});
+      const [meds, saveMeds] = useStorage("rafiq_meds", [
+        { id: 1, name: "أسبرين", time: "08:00", dose: "حبة واحدة" },
+        { id: 2, name: "دواء ضغط", time: "12:00", dose: "نصف حبة" },
+        { id: 3, name: "فيتامينات", time: "18:00", dose: "كبسولة" },
+      ]);
+      const [takenMeds, saveTaken] = useStorage("rafiq_taken_" + new Date().toDateString(), {});
+      const [ratings, saveRatings] = useStorage("rafiq_ratings", {});
+      const [currentSymptoms, saveSymptomsState] = useStorage("rafiq_symptoms_" + new Date().toDateString(), []);
+      const [customSymptoms, saveCustomSymptoms] = useStorage("rafiq_custom_symptoms", []);
+      const [medHistory, saveMedHistory] = useStorage("rafiq_history", []);
+      // History event form state
+      const [evName, setEvName] = useState("");
+      const [evDate, setEvDate] = useState("");
+      const [evTime, setEvTime] = useState("");
+      const [evMed, setEvMed] = useState("");
+      const [evEff, setEvEff] = useState(0); // 0=undefined, 1..5 stars
+      const [evNotes, setEvNotes] = useState("");
+      // Add-symptom dialog
+      const [showSymptomDialog, setShowSymptomDialog] = useState(false);
+      const [newSymptomName, setNewSymptomName] = useState("");
+      const [deleteEventIdx, setDeleteEventIdx] = useState(null);
+
+      const [showAddModal, setShowAddModal] = useState(false);
+      const [modalName, setModalName] = useState("");
+      const [modalTime, setModalTime] = useState("");
+      const [modalDose, setModalDose] = useState("");
+      const [modalNotes, setModalNotes] = useState("");
+      const [editingId, setEditingId] = useState(null);
+      const [deleteConfirmId, setDeleteConfirmId] = useState(null);
+      const [toast, setToast] = useState(null);
+      const [recording, setRecording] = useState(false);
+      const [activeAlarm, setActiveAlarm] = useState(null);
+      const audioRef = useRef(null);
+
+      const t = I18N[lang] || I18N.ar;
+      const th = dark ? THEMES.dark : THEMES.light;
+      const isRTL = lang === "ar";
+      const go = (s) => setScreen(s);
+      const showToast = (m) => { setToast(m); setTimeout(() => setToast(null), 2600); };
+
+      // 🌗 Apply theme to <body> + html dir/lang
+      useEffect(() => {
+        document.body.style.background = th.bg;
+        document.body.style.color = th.text;
+        document.body.classList.toggle("dark-mode", dark);
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", dark ? "#0f1525" : "#16a34a");
+        document.documentElement.setAttribute("lang", lang);
+        document.documentElement.setAttribute("dir", isRTL ? "rtl" : "ltr");
+      }, [dark, th, lang, isRTL]);
+
+      // 🔧 Register Service Worker (offline + background reminders) — zero-cost, no server
+      useEffect(() => {
+        if (!("serviceWorker" in navigator)) return;
+        navigator.serviceWorker.register("sw.js").catch(() => {});
+      }, []);
+
+      // ⏰ Push the schedule to the SW so reminders fire even when the app is closed
+      useEffect(() => {
+        if (!("serviceWorker" in navigator)) return;
+        const payload = {
+          type: "SET_REMINDERS",
+          lang,
+          meds: (alarmOn ? meds : []).map(m => ({ id: m.id, name: m.name, dose: m.dose, time: m.time })),
+        };
+        navigator.serviceWorker.ready.then(async (reg) => {
+          if (reg.active) reg.active.postMessage(payload);
+          // Try to enable periodic background sync (Chrome/Android) — free, optional
+          try {
+            if ("periodicSync" in reg) {
+              await reg.periodicSync.register("rafiq-reminders", { minInterval: 60 * 1000 });
+            }
+          } catch {}
+        }).catch(() => {});
+      }, [meds, alarmOn, lang]);
+
+
+
+      const handleOpenAddMed = () => {
+        setModalName("");
+        setModalTime("");
+        setModalDose("");
+        setModalNotes("");
+        setEditingId(null);
+        setShowAddModal(true);
+      };
+
+      const handleOpenEditMed = (med) => {
+        setModalName(med.name);
+        setModalTime(med.time);
+        setModalDose(med.dose);
+        setModalNotes(med.notes || "");
+        setEditingId(med.id);
+        setShowAddModal(true);
+      };
+
+      const handleSaveMed = () => {
+        if (!modalName.trim()) {
+          showToast("⚠️ " + (lang === "ar" ? "الرجاء إدخال اسم الدواء" : "Please enter medication name"));
+          return;
+        }
+        if (!modalTime.trim() || !/^\d{2}:\d{2}$/.test(modalTime)) {
+          showToast("⚠️ " + (lang === "ar" ? "ليما هه HH:MM" : "Time format: HH:MM"));
+          return;
+        }
+        if (!modalDose.trim()) {
+          showToast("⚠️ " + (lang === "ar" ? "الرجاء إدخال الجرعة" : "Please enter dose"));
+          return;
+        }
+        if (editingId) {
+          const updated = meds.map(m => m.id === editingId ? { id: editingId, name: modalName, time: modalTime, dose: modalDose, notes: modalNotes } : m);
+          saveMeds(updated);
+          showToast("✏️ " + t.medEdited);
+        } else {
+          const newMed = { id: Date.now(), name: modalName, time: modalTime, dose: modalDose, notes: modalNotes };
+          saveMeds([...meds, newMed]);
+          showToast("✅ " + t.medAdded);
+        }
+        setShowAddModal(false);
+      };
+
+      const handleDeleteMed = (id) => {
+        saveMeds(meds.filter(m => m.id !== id));
+        setDeleteConfirmId(null);
+        showToast("🗑️ " + t.deletedMed);
+      };
+
+      // 💾 Export all rafiq_* data to a JSON file (no server, fully offline)
+      const handleExportData = () => {
+        try {
+          const data = {};
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.indexOf("rafiq_") === 0) data[k] = localStorage.getItem(k);
+          }
+          const payload = { app: "rafiq_aldawa", version: 1, exportedAt: new Date().toISOString(), data };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "rafiq-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+          a.click();
+          URL.revokeObjectURL(url);
+          showToast("✅ " + t.exportDone);
+        } catch { showToast("⚠️ " + t.importError); }
+      };
+
+      // 📥 Import data from a previously exported JSON file
+      const handleImportData = (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            const data = parsed && parsed.data ? parsed.data : null;
+            if (!data || typeof data !== "object") { showToast("⚠️ " + t.importError); return; }
+            Object.keys(data).forEach(k => {
+              if (k.indexOf("rafiq_") === 0) localStorage.setItem(k, data[k]);
+            });
+            showToast("✅ " + t.importDone);
+            setTimeout(() => window.location.reload(), 900);
+          } catch { showToast("⚠️ " + t.importError); }
+        };
+        reader.readAsText(file);
+        e.target.value = "";
+      };
+
+
+
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString(lang === "ar" ? "ar-EG" : "en-US", { hour: "2-digit", minute: "2-digit" });
+      const dateStr = now.toLocaleDateString(lang === "ar" ? "ar-EG" : "en-US");
+      const takenCount = Object.values(takenMeds).filter(Boolean).length;
+
+
+      // 🔊 Play Alarm
+      const playAlarm = useCallback((med = null) => {
+        if (!alarmOn) return;
+        setActiveAlarm({ med });
+        
+        // 📳 Vibration pattern
+        if (navigator.vibrate) navigator.vibrate([500, 200, 500, 200, 500]);
+        
+        // 🔊 Audio playback
+        if (alarmType === "voice" && alarmVoice) {
+          const a = new Audio(alarmVoice);
+          audioRef.current = a;
+          a.loop = true;
+          a.volume = 1;
+          a.play().catch(() => {});
+          // Stop after 30 seconds if not manually stopped
+          setTimeout(() => { if (audioRef.current) audioRef.current.pause(); }, 30000);
+        } else {
+          try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.value = 880;
+            gain.gain.value = 0.25;
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            // Increase duration for better background alert
+            setTimeout(() => { osc.stop(); ctx.close(); }, 3000);
+          } catch {}
+        }
+        
+        // 🔐 Request wake lock to prevent screen lock
+        if ("wakeLock" in navigator) {
+          navigator.wakeLock.request("screen").catch(() => {});
+        }
+      }, [alarmOn, alarmType, alarmVoice]);
+
+      // 🎤 Start Recording
+      const startVoiceRecording = async () => {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          showToast(t.micPermission);
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          setRecording(true);
+          const chunks = [];
+          const rec = new MediaRecorder(stream);
+          rec.ondataavailable = e => chunks.push(e.data);
+          rec.onstop = async () => {
+            const blob = new Blob(chunks, { type: "audio/webm" });
+            const reader = new FileReader();
+            reader.onload = () => {
+              saveAlarmVoice(reader.result);
+              setRecording(false);
+              stream.getTracks().forEach(track => track.stop());
+              showToast(t.recordingSaved);
+            };
+            reader.readAsDataURL(blob);
+          };
+          window.__rafiqRecorder = rec;
+          rec.start();
+        } catch {
+          setRecording(false);
+          showToast(t.micPermission);
+        }
+      };
+
+      // 🛑 Stop Recording
+      const stopVoiceRecording = () => {
+        if (window.__rafiqRecorder && window.__rafiqRecorder.state !== "inactive") window.__rafiqRecorder.stop();
+      };
+
+      // 📢 Enhanced Notification Permission Request
+      const requestAlarmPermission = async () => {
+        if (!("Notification" in window)) {
+          showToast("⚠️ " + (lang === "ar" ? "الموبايل لا يدعم الإشعارات" : "Notifications not supported"));
+          return;
+        }
+        if (Notification.permission === "default") {
+          try {
+            const p = await Notification.requestPermission();
+            showToast(p === "granted" ? "✅ " + t.alarmSaved : "⚠️ " + t.alarmPermission);
+          } catch {
+            showToast("⚠️ " + (lang === "ar" ? "فشل طلب الإذن" : "Permission request failed"));
+          }
+        } else {
+          showToast("✅ " + t.alarmSaved);
+        }
+      };
+
+      // 🔔 Alarm Loop - Enhanced with better timing and retry logic
+      useEffect(() => {
+        let lastTriggeredId = null;
+        const interval = setInterval(() => {
+          const current = new Date();
+          const key = current.toISOString().slice(0, 10);
+          const hhmm = current.toLocaleTimeString("en-US", { hour12: false, hour: "2-digit", minute: "2-digit" }).slice(0, 5);
+          const seconds = current.getSeconds();
+          
+          meds.forEach(m => {
+            if (!alarmOn || takenMeds[m.id]) return;
+            const lastKey = key + "_" + m.id;
+            if (alarmLog[lastKey]) return;
+            if (delayedUntil[lastKey] && Date.now() < delayedUntil[lastKey]) return;
+            
+            // Trigger alarm when time matches (within 0-59 seconds window)
+            if (m.time === hhmm && lastTriggeredId !== lastKey) {
+              lastTriggeredId = lastKey;
+              saveAlarmLog({ ...alarmLog, [lastKey]: true });
+              playAlarm(m);
+              
+              // Enhanced notification with better options
+              if ("Notification" in window && Notification.permission === "granted") {
+                const notif = new Notification("💊 " + t.alarmTitle, {
+                  tag: "med-" + m.id,
+                  badge: "data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 192 192%22><text x=%2296%22 y=%22150%22 font-size=%22150%22 text-anchor=%22middle%22>📊</text></svg>",
+                  body: m.name + " — " + m.dose,
+                  icon: "data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 192 192%22><circle cx=%2296%22 cy=%2296%22 r=%2296%22 fill=%22%2316a34a%22/><text x=%2296%22 y=%22150%22 font-size=%22120%22 text-anchor=%22middle%22 fill=%22white%22>📊</text></svg>",
+                  requireInteraction: true,
+                  vibrate: [500, 200, 500, 200, 500],
+                  actions: [
+                    { action: "taken", title: lang === "ar" ? "تم أزالة" : "Done" },
+                    { action: "snooze", title: lang === "ar" ? "تأجيل" : "Snooze" }
+                  ]
+                });
+                
+                // Handle notification actions
+                notif.addEventListener("click", () => {
+                  saveTaken({ ...takenMeds, [m.id]: true });
+                  notif.close();
+                });
+                notif.addEventListener("action", (e) => {
+                  if (e.action === "taken") {
+                    saveTaken({ ...takenMeds, [m.id]: true });
+                    notif.close();
+                  } else if (e.action === "snooze") {
+                    saveDelayedUntil({ ...delayedUntil, [lastKey]: Date.now() + 5 * 60 * 1000 });
+                    notif.close();
+                    showToast("⏱️ " + (lang === "ar" ? "تاجيل 5 دقائق" : "Snoozed 5 min"));
+                  }
+                });
+              }
+            }
+          });
+        }, 10000); // Check every 10 seconds for better reliability
+        
+        return () => { clearInterval(interval); lastTriggeredId = null; };
+      }, [meds, takenMeds, alarmOn, alarmLog, delayedUntil, playAlarm, lang, t]);
+
+      return (
+        <div style={{ fontFamily: "system-ui,-apple-system,Tahoma,Arial,sans-serif", direction: isRTL ? "rtl" : "ltr" }}>
+
+          {/* ── WELCOME ── */}
+          {screen === "welcome" && (
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100vh", textAlign: "center", gap: 20, background: th.welcomeBg, padding: 14 }}>
+              <div style={{ fontSize: "clamp(22px,7vw,40px)", fontWeight: 900, color: th.text, lineHeight: 1.4 }}>
+                {t.welcome}<br />💊 {t.appName}
+              </div>
+
+              <button onClick={() => go("home")} style={{
+                width: "min(68vw,320px)", height: "min(68vw,320px)", borderRadius: "50%",
+                background: G, color: "#fff", border: "8px solid rgba(255,255,255,0.8)",
+                display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+                fontSize: "clamp(72px,22vw,140px)", cursor: "pointer", overflow: "hidden", padding: 0
+              }}><img src="logo.png" alt={t.appName} style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "50%" }} /></button>
+
+              <div style={{ fontSize: 19, fontWeight: 800, color: "#526174" }}>{t.start}</div>
+              <div style={{ fontSize: 15, color: "#94a3b8", fontWeight: 700 }}>{dateStr}</div>
+            </div>
+          )}
+
+          {/* ── HOME ── */}
+          {screen === "home" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: 12 }}>
+              <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginBottom: 10 }}>
+                <button onClick={() => go("settings")} style={{ padding: "9px 15px", background: th.card, color: th.text, border: "2px solid " + th.cardBorder, borderRadius: 999, fontWeight: 900, fontSize: 14, cursor: "pointer" }}>⚙️ {t.settings}</button>
+                <button onClick={() => go("parent")} style={{ padding: "9px 15px", background: th.card, color: th.text, border: "2px solid " + th.cardBorder, borderRadius: 999, fontWeight: 900, fontSize: 14, cursor: "pointer" }}>🔒 {t.parent}</button>
+                <span style={{ padding: "9px 14px", background: th.card, color: th.text, border: "2px solid " + th.cardBorder, borderRadius: 999, fontWeight: 800, fontSize: 13, whiteSpace: "nowrap" }}>⏰ {timeStr} | ✅ {takenCount}/{meds.length}</span>
+              </div>
+
+              <button onClick={() => go("meds")} style={{
+                flex: 1, borderRadius: 26, background: G, color: "#fff", border: "none",
+                display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 100, minHeight: 200, cursor: "pointer"
+              }}>
+                <span>💊</span>
+                <span style={{ fontSize: 28, fontWeight: 900 }}>{t.meds}</span>
+              </button>
+              <button onClick={() => go("health")} style={{
+                flex: 1, borderRadius: 26, background: B, color: "#fff", border: "none",
+                display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 100, minHeight: 200, cursor: "pointer"
+              }}>
+                <span>❤️</span>
+                <span style={{ fontSize: 28, fontWeight: 900 }}>{t.health}</span>
+              </button>
+
+              {/* Ad slot (monetization) */}
+              <div style={{
+                marginTop: 6, borderRadius: 16, background: th.adBg, border: "2px dashed " + th.adBorder,
+                color: th.adText, textAlign: "center", padding: "16px 10px", fontSize: 13, fontWeight: 800,
+                display: "flex", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 70
+              }}>
+                <span>📣</span>
+                <span>{t.ad}</span>
+              </div>
+            </div>
+          )}
+
+
+          {/* ── MEDS LIST ── */}
+          {screen === "meds" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: 14, overflow: "auto" }}>
+              <button onClick={() => go("home")} style={{ background: th.card, color: th.text, border: "2px solid " + th.cardBorder, borderRadius: 999, padding: "10px 18px", fontSize: 17, fontWeight: 900, cursor: "pointer", alignSelf: "flex-start" }}>← {t.back}</button>
+              <div style={{ textAlign: "center", fontSize: "clamp(22px,7vw,40px)", fontWeight: 900, marginBottom: 8, color: th.text }}>{t.medSchedule}</div>
+              <button onClick={handleOpenAddMed} style={{ width: "100%", borderRadius: 14, padding: "12px 0", background: B, color: "#fff", fontSize: 16, fontWeight: 900, cursor: "pointer", border: "none", marginBottom: 8 }}>➕ {t.addMedication}</button>
+              {meds.length === 0 && <div style={{ textAlign: "center", padding: 32, color: th.muted, fontSize: 18, fontWeight: 800 }}>{t.noMeds}</div>}
+              {meds.map(m => (
+                <div key={m.id} style={{
+                  background: th.card, borderRadius: 22, border: "2px solid " + th.cardBorder,
+                  boxShadow: "0 4px 16px rgba(0,0,0,0.07)", padding: 14,
+                  display: "flex", flexDirection: "column", gap: 8,
+                  opacity: takenMeds[m.id] ? 0.62 : 1,
+                }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", gap: 8 }}>
+                    <span style={{ fontSize: "clamp(20px,6vw,34px)", fontWeight: 900, color: th.text, flex: 1 }}>{m.name}</span>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <button onClick={() => handleOpenEditMed(m)} style={{ padding: "6px 10px", background: B, color: "#fff", border: "none", borderRadius: 8, fontSize: 14, fontWeight: 900, cursor: "pointer" }}>✏️</button>
+                      <button onClick={() => setDeleteConfirmId(m.id)} style={{ padding: "6px 10px", background: R, color: "#fff", border: "none", borderRadius: 8, fontSize: 14, fontWeight: 900, cursor: "pointer" }}>🗑️</button>
+                    </div>
+                  </div>
+                  <div style={{ fontSize: "clamp(15px,4vw,22px)", color: th.subText, fontWeight: 800 }}>⏰ {m.time} — {m.dose}</div>
+                  {m.notes && <div style={{ fontSize: 15, color: th.subText, fontWeight: 700, background: th.noteBg, borderRadius: 12, padding: "6px 12px" }}>{m.notes}</div>}
+
+                  {takenMeds[m.id]
+                    ? <div style={{ fontSize: 19, fontWeight: 900, color: G }}>✅ {t.taken}</div>
+                    : <button onClick={() => { saveTaken({ ...takenMeds, [m.id]: true }); showToast(t.takenDose); }} style={{
+                      width: "100%", borderRadius: 18, padding: "13px 0",
+                      background: G, color: "#fff",
+                      fontSize: "clamp(17px,5vw,26px)", fontWeight: 900, cursor: "pointer", border: "none"
+                    }}>🔔 {t.takenText}</button>
+                  }
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* ── ADD/EDIT MODAL ── */}
+          {showAddModal && (
+            <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "flex-end", zIndex: 999 }}>
+              <div style={{ width: "100%", background: th.card, borderRadius: "24px 24px 0 0", padding: 20, display: "flex", flexDirection: "column", gap: 12, maxHeight: "80vh", overflow: "auto" }}>
+                <div style={{ fontSize: 22, fontWeight: 900, textAlign: "center", color: th.text }}>{editingId ? "✏️ " + t.editMedication : "➕ " + t.addMedication}</div>
+                <input type="text" placeholder={t.medNamePlaceholder} value={modalName} onChange={(e) => setModalName(e.target.value)} style={{ width: "100%", padding: "12px 14px", borderRadius: 12, border: "2px solid " + th.cardBorder, fontSize: 16, fontFamily: "inherit", background: th.noteBg, color: th.text }} />
+                <input type="time" value={modalTime} onChange={(e) => setModalTime(e.target.value)} style={{ width: "100%", padding: "12px 14px", borderRadius: 12, border: "2px solid " + th.cardBorder, fontSize: 16, fontFamily: "inherit", background: th.noteBg, color: th.text }} />
+                <input type="text" placeholder={t.dosePlaceholder} value={modalDose} onChange={(e) => setModalDose(e.target.value)} style={{ width: "100%", padding: "12px 14px", borderRadius: 12, border: "2px solid " + th.cardBorder, fontSize: 16, fontFamily: "inherit", background: th.noteBg, color: th.text }} />
+                <textarea placeholder={t.notesPlaceholder} value={modalNotes} onChange={(e) => setModalNotes(e.target.value)} style={{ width: "100%", padding: "12px 14px", borderRadius: 12, border: "2px solid " + th.cardBorder, fontSize: 16, fontFamily: "inherit", minHeight: 80, resize: "none", background: th.noteBg, color: th.text }} />
+                <div style={{ display: "flex", gap: 10 }}>
+                  <button onClick={() => setShowAddModal(false)} style={{ flex: 1, padding: "12px 0", background: th.cardBorder, color: th.text, border: "none", borderRadius: 12, fontSize: 16, fontWeight: 900, cursor: "pointer" }}>{t.cancel}</button>
+
+                  <button onClick={handleSaveMed} style={{ flex: 1, padding: "12px 0", background: G, color: "#fff", border: "none", borderRadius: 12, fontSize: 16, fontWeight: 900, cursor: "pointer" }}>✅ {t.save}</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── DELETE CONFIRMATION MODAL ── */}
+          {deleteConfirmId && (
+            <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 999 }}>
+              <div style={{ background: th.card, borderRadius: 20, padding: 24, textAlign: "center", maxWidth: 280 }}>
+                <div style={{ fontSize: 20, fontWeight: 900, marginBottom: 12, color: th.text }}>⚠️ {t.confirmDelete}</div>
+                <div style={{ fontSize: 14, color: th.subText, fontWeight: 700, marginBottom: 20 }}>{t.areYouSure}</div>
+                <div style={{ display: "flex", gap: 10 }}>
+                  <button onClick={() => setDeleteConfirmId(null)} style={{ flex: 1, padding: "10px 0", background: th.cardBorder, color: th.text, border: "none", borderRadius: 12, fontSize: 14, fontWeight: 900, cursor: "pointer" }}>{t.cancel}</button>
+
+                  <button onClick={() => handleDeleteMed(deleteConfirmId)} style={{ flex: 1, padding: "10px 0", background: R, color: "#fff", border: "none", borderRadius: 12, fontSize: 14, fontWeight: 900, cursor: "pointer" }}>🗑️ {t.deleteConfirm}</button>
+                </div>
+              </div>
+            </div>
+          )}
+          {screen === "health" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: 14, alignItems: "center", justifyContent: "center", minHeight: "100vh" }}>
+              <button onClick={() => go("home")} style={{ background: th.card, color: th.text, border: "2px solid " + th.cardBorder, borderRadius: 999, padding: "10px 18px", fontSize: 17, fontWeight: 900, cursor: "pointer", alignSelf: "flex-start" }}>← {t.back}</button>
+              <div style={{ textAlign: "center", fontSize: "clamp(22px,7vw,40px)", fontWeight: 900, marginBottom: 20, color: th.text }}>❤️ {t.health}</div>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: 12, width: "100%", flex: 1 }}>
+                <button onClick={() => go("effectiveness")} style={{
+                  flex: 1, borderRadius: 26, background: G, color: "#fff", border: "none",
+                  display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 80, cursor: "pointer", width: "100%"
+                }}>
+                  <span>⭐</span>
+                  <span style={{ fontSize: 18, fontWeight: 900 }}>{t.effectiveness}</span>
+                </button>
+                <button onClick={() => go("symptoms")} style={{
+                  flex: 1, borderRadius: 26, background: B, color: "#fff", border: "none",
+                  display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 80, cursor: "pointer", width: "100%"
+                }}>
+                  <span>🩺</span>
+                  <span style={{ fontSize: 18, fontWeight: 900 }}>{t.symptoms}</span>
+                </button>
+                <button onClick={() => go("history")} style={{
+                  flex: 1, borderRadius: 26, background: "#7c3aed", color: "#fff", border: "none",
+                  display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 80, cursor: "pointer", width: "100%"
+                }}>
+                  <span>📋</span>
+                  <span style={{ fontSize: 18, fontWeight: 900 }}>{t.history}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* ── EFFECTIVENESS ── */}
+          {screen === "effectiveness" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: 14, overflow: "auto" }}>
+              <button onClick={() => go("health")} style={{ background: th.card, color: th.text, border: "2px solid " + th.cardBorder, borderRadius: 999, padding: "10px 18px", fontSize: 17, fontWeight: 900, cursor: "pointer", alignSelf: "flex-start" }}>← {t.back}</button>
+              <div style={{ textAlign: "center", fontSize: "clamp(22px,7vw,40px)", fontWeight: 900, marginBottom: 20, color: th.text }}>⭐ {t.effectiveness}</div>
+              {meds.map(m => (
+                <div key={m.id} style={{ background: th.card, borderRadius: 18, border: "2px solid " + th.cardBorder, padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ fontSize: 18, fontWeight: 900, color: th.text }}>{m.name}</div>
+
+                  <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+                    {[1, 2, 3, 4, 5].map(star => (
+                      <button key={star} onClick={() => {
+                        saveRatings({ ...ratings, [m.id]: star });
+                        showToast("⭐ " + star + "/5");
+                      }} style={{
+                        fontSize: 32, background: "transparent", border: "none", cursor: "pointer",
+                        opacity: (ratings[m.id] || 0) >= star ? 1 : 0.3,
+                        transition: "all 0.2s"
+                      }}>★</button>
+                    ))}
+                  </div>
+                  {ratings[m.id] && <div style={{ textAlign: "center", fontSize: 14, color: G, fontWeight: 900 }}>✅ {t.ratedSuccessfully}</div>}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* ── SYMPTOMS ── */}
+          {screen === "symptoms" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: 14, overflow: "auto" }}>
+              <button onClick={() => go("health")} style={{ background: th.card, color: th.text, border: "2px solid " + th.cardBorder, borderRadius: 999, padding: "10px 18px", fontSize: 17, fontWeight: 900, cursor: "pointer", alignSelf: "flex-start" }}>← {t.back}</button>
+              <div style={{ textAlign: "center", fontSize: "clamp(22px,7vw,40px)", fontWeight: 900, marginBottom: 20, color: th.text }}>🩺 {t.symptoms}</div>
+
+              {[...t.symptomsList.split(/،\s*|,\s*/), ...customSymptoms].map((symptom, idx) => (
+
+                <div key={idx} style={{ display: "flex", alignItems: "center", gap: 12, background: th.card, borderRadius: 14, border: "2px solid " + th.cardBorder, padding: 12, cursor: "pointer", opacity: currentSymptoms.includes(symptom) ? 1 : 0.7 }} onClick={() => {
+                  if (currentSymptoms.includes(symptom)) {
+                    saveSymptomsState(currentSymptoms.filter(s => s !== symptom));
+                  } else {
+                    saveSymptomsState([...currentSymptoms, symptom]);
+                  }
+                }}>
+                  <input type="checkbox" checked={currentSymptoms.includes(symptom)} readOnly style={{ width: 18, height: 18, cursor: "pointer" }} />
+                  <span style={{ fontSize: 16, fontWeight: 800, flex: 1, color: th.text }}>{symptom}</span>
+                </div>
+              ))}
+
+              {/* Add custom symptom */}
+              <div onClick={() => { setNewSymptomName(""); setShowSymptomDialog(true); }} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: th.noteBg, borderRadius: 14, border: "2px dashed " + th.cardBorder, padding: 12, cursor: "pointer", color: B, fontWeight: 900, fontSize: 16 }}>
+                <span style={{ fontSize: 22 }}>➕</span>
+                <span>{t.addOther}</span>
+              </div>
+
+              <button onClick={() => { showToast(t.enteredSymptoms); go("health"); }} style={{
+                width: "100%", borderRadius: 14, padding: "14px 0",
+                background: G, color: "#fff", fontSize: 18, fontWeight: 900,
+                cursor: "pointer", border: "none", marginTop: 10
+              }}>✅ {t.save}</button>
+            </div>
+          )}
+
+          {/* ── ADD CUSTOM SYMPTOM DIALOG ── */}
+          {showSymptomDialog && (
+            <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 999, padding: 18 }}>
+              <div style={{ background: th.card, borderRadius: 20, padding: 22, width: "100%", maxWidth: 320, display: "flex", flexDirection: "column", gap: 14 }}>
+                <div style={{ fontSize: 19, fontWeight: 900, textAlign: "center", color: th.text }}>➕ {t.addOther}</div>
+                <input type="text" placeholder={t.enterName} value={newSymptomName} onChange={(e) => setNewSymptomName(e.target.value)} style={{ width: "100%", padding: "12px 14px", borderRadius: 12, border: "2px solid " + th.cardBorder, fontSize: 16, fontFamily: "inherit", background: th.noteBg, color: th.text }} />
+                <div style={{ display: "flex", gap: 10 }}>
+                  <button onClick={() => setShowSymptomDialog(false)} style={{ flex: 1, padding: "11px 0", background: th.cardBorder, color: th.text, border: "none", borderRadius: 12, fontSize: 15, fontWeight: 900, cursor: "pointer" }}>{t.cancel}</button>
+                  <button onClick={() => {
+                    const n = newSymptomName.trim();
+                    if (!n) { showToast("⚠️ " + t.enterName); return; }
+                    if (!customSymptoms.includes(n)) saveCustomSymptoms([...customSymptoms, n]);
+                    saveSymptomsState([...currentSymptoms, n]);
+                    setShowSymptomDialog(false);
+                    showToast("✅ " + t.add);
+                  }} style={{ flex: 1, padding: "11px 0", background: G, color: "#fff", border: "none", borderRadius: 12, fontSize: 15, fontWeight: 900, cursor: "pointer" }}>✅ {t.add}</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+
+          {/* ── HISTORY ── */}
+          {screen === "history" && (() => {
+            // 📊 Compute repetition counts + effectiveness summaries
+            const eventCounts = {};
+            const medStats = {}; // key: "event||med" -> {sum,count}
+            medHistory.forEach(e => {
+              const ev = (e.event || "").trim();
+              if (ev) eventCounts[ev] = (eventCounts[ev] || 0) + 1;
+              if (ev && e.med && e.effectiveness) {
+                const k = ev + "||" + e.med;
+                if (!medStats[k]) medStats[k] = { sum: 0, count: 0, event: ev, med: e.med };
+                medStats[k].sum += e.effectiveness;
+                medStats[k].count += 1;
+              }
+            });
+            // 🧠 Smart tips
+            const tips = [];
+            Object.keys(eventCounts).forEach(ev => {
+              if (eventCounts[ev] >= 2) {
+                tips.push("⚠️ " + (lang === "ar" ? ("تكرر لديك \"" + ev + "\" " + eventCounts[ev] + " " + t.times) : ("\"" + ev + "\" " + t.repeatedTimes + " " + eventCounts[ev] + " " + t.times)));
+              }
+            });
+            Object.values(medStats).forEach(s => {
+              if (s.count >= 2) {
+                const avg = (s.sum / s.count).toFixed(1);
+                tips.push("💊 " + s.med + " — " + t.avgEffectiveness + ": " + avg + "/5 (" + t.medUsedTimes + " " + s.count + " " + t.times + ")");
+              }
+            });
+
+            const handleSaveEvent = () => {
+              if (!evName.trim()) { showToast("⚠️ " + t.eventName); return; }
+              const entry = {
+                event: evName.trim(),
+                date: evDate || new Date().toISOString().slice(0, 10),
+                time: evTime || "",
+                med: evMed.trim(),
+                effectiveness: evEff,
+                notes: evNotes.trim(),
+                ts: Date.now(),
+              };
+              saveMedHistory([entry, ...medHistory]);
+              setEvName(""); setEvDate(""); setEvTime(""); setEvMed(""); setEvEff(0); setEvNotes("");
+              showToast("✅ " + t.eventSaved);
+            };
+
+            return (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: 14, overflow: "auto" }}>
+              <button onClick={() => go("health")} style={{ background: th.card, color: th.text, border: "2px solid " + th.cardBorder, borderRadius: 999, padding: "10px 18px", fontSize: 17, fontWeight: 900, cursor: "pointer", alignSelf: "flex-start" }}>← {t.back}</button>
+              <div style={{ textAlign: "center", fontSize: "clamp(22px,7vw,40px)", fontWeight: 900, marginBottom: 8, color: th.text }}>📋 {t.history}</div>
+
+              {/* ── INPUT FORM ── */}
+              <div style={{ background: th.card, borderRadius: 18, border: "2px solid " + th.cardBorder, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+                <div style={{ fontSize: 17, fontWeight: 900, color: th.text }}>➕ {t.addHistory}</div>
+
+                <label style={{ fontSize: 14, fontWeight: 800, color: th.subText }}>🏥 {t.eventName}</label>
+                <input list="diseaseList" type="text" placeholder={t.eventNamePlaceholder} value={evName} onChange={(e) => setEvName(e.target.value)} style={{ width: "100%", padding: "11px 13px", borderRadius: 12, border: "2px solid " + th.cardBorder, fontSize: 16, fontFamily: "inherit", background: th.noteBg, color: th.text }} />
+                <datalist id="diseaseList">
+                  {t.commonDiseases.split(/،\s*|,\s*/).map((d, i) => <option key={i} value={d.trim()} />)}
+                </datalist>
+
+                <div style={{ display: "flex", gap: 8 }}>
+                  <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
+                    <label style={{ fontSize: 14, fontWeight: 800, color: th.subText }}>📅 {t.eventDate}</label>
+                    <input type="date" value={evDate} onChange={(e) => setEvDate(e.target.value)} style={{ width: "100%", padding: "11px 13px", borderRadius: 12, border: "2px solid " + th.cardBorder, fontSize: 15, fontFamily: "inherit", background: th.noteBg, color: th.text }} />
+                  </div>
+                  <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
+                    <label style={{ fontSize: 14, fontWeight: 800, color: th.subText }}>⏰ {t.eventTime}</label>
+                    <input type="time" value={evTime} onChange={(e) => setEvTime(e.target.value)} style={{ width: "100%", padding: "11px 13px", borderRadius: 12, border: "2px solid " + th.cardBorder, fontSize: 15, fontFamily: "inherit", background: th.noteBg, color: th.text }} />
+                  </div>
+                </div>
+
+                <label style={{ fontSize: 14, fontWeight: 800, color: th.subText }}>💊 {t.usedMed}</label>
+                <input list="medList" type="text" placeholder={t.usedMedPlaceholder} value={evMed} onChange={(e) => setEvMed(e.target.value)} style={{ width: "100%", padding: "11px 13px", borderRadius: 12, border: "2px solid " + th.cardBorder, fontSize: 16, fontFamily: "inherit", background: th.noteBg, color: th.text }} />
+                <datalist id="medList">
+                  {meds.map((m, i) => <option key={i} value={m.name} />)}
+                </datalist>
+
+                <label style={{ fontSize: 14, fontWeight: 800, color: th.subText }}>⭐ {t.medEffectiveness}</label>
+                <div style={{ display: "flex", gap: 6, justifyContent: "center" }}>
+                  {[1, 2, 3, 4, 5].map(star => (
+                    <button key={star} onClick={() => setEvEff(evEff === star ? 0 : star)} style={{ fontSize: 30, background: "transparent", border: "none", cursor: "pointer", opacity: evEff >= star ? 1 : 0.3, color: "#f59e0b" }}>★</button>
+                  ))}
+                </div>
+
+                <label style={{ fontSize: 14, fontWeight: 800, color: th.subText }}>📝 {t.notes}</label>
+                <textarea placeholder={t.notesPlaceholder} value={evNotes} onChange={(e) => setEvNotes(e.target.value)} rows={3} style={{ width: "100%", padding: "11px 13px", borderRadius: 12, border: "2px solid " + th.cardBorder, fontSize: 15, fontFamily: "inherit", minHeight: 70, resize: "none", background: th.noteBg, color: th.text }} />
+
+                <button onClick={handleSaveEvent} style={{ width: "100%", borderRadius: 14, padding: "13px 0", background: G, color: "#fff", fontSize: 17, fontWeight: 900, cursor: "pointer", border: "none" }}>💾 {t.saveEvent}</button>
+              </div>
+
+              {/* ── SMART TIPS ── */}
+              {tips.length > 0 && (
+                <div style={{ background: th.noteBg, borderRadius: 18, border: "2px solid " + th.cardBorder, padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
+                  <div style={{ fontSize: 16, fontWeight: 900, color: th.text }}>🧠 {t.smartTips}</div>
+                  {tips.map((tip, i) => (
+                    <div key={i} style={{ fontSize: 14, fontWeight: 700, color: th.subText, lineHeight: 1.5 }}>{tip}</div>
+                  ))}
+                </div>
+              )}
+
+              {/* ── HISTORY LIST ── */}
+              {medHistory.length === 0 ? (
+                <div style={{ textAlign: "center", padding: 24, color: th.muted, fontSize: 17, fontWeight: 800 }}>📭 {t.noHistory}</div>
+              ) : (
+                medHistory.map((entry, idx) => (
+                  <div key={idx} style={{ background: th.card, borderRadius: 14, border: "2px solid " + th.cardBorder, padding: 12 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                      <span style={{ fontSize: 16, fontWeight: 900, color: th.text, flex: 1 }}>🏥 {entry.event}{eventCounts[entry.event] >= 2 && <span style={{ fontSize: 12, color: R, fontWeight: 900, marginInlineStart: 6 }}>({t.repeatedTimes} {eventCounts[entry.event]} {t.times})</span>}</span>
+                      <button onClick={() => setDeleteEventIdx(idx)} style={{ padding: "5px 9px", background: R, color: "#fff", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 900, cursor: "pointer" }}>🗑️</button>
+                    </div>
+                    <div style={{ fontSize: 13, color: th.subText, fontWeight: 700, marginTop: 4 }}>📅 {entry.date}{entry.time ? " — ⏰ " + entry.time : ""}</div>
+                    {entry.med && <div style={{ fontSize: 14, color: th.subText, fontWeight: 700, marginTop: 4 }}>💊 {entry.med}</div>}
+                    {entry.effectiveness > 0 && <div style={{ fontSize: 13, color: "#f59e0b", fontWeight: 900, marginTop: 4 }}>{"★".repeat(entry.effectiveness)}{"☆".repeat(5 - entry.effectiveness)} {entry.effectiveness}/5</div>}
+                    {entry.notes && <div style={{ fontSize: 13, color: th.subText, fontWeight: 700, marginTop: 4, background: th.noteBg, borderRadius: 10, padding: "6px 10px" }}>📝 {entry.notes}</div>}
+                  </div>
+                ))
+              )}
+            </div>
+            );
+          })()}
+
+          {/* ── DELETE EVENT CONFIRM ── */}
+          {deleteEventIdx !== null && (
+            <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 999, padding: 18 }}>
+              <div style={{ background: th.card, borderRadius: 20, padding: 22, textAlign: "center", maxWidth: 300 }}>
+                <div style={{ fontSize: 18, fontWeight: 900, marginBottom: 16, color: th.text }}>⚠️ {t.deleteEvent}؟</div>
+                <div style={{ display: "flex", gap: 10 }}>
+                  <button onClick={() => setDeleteEventIdx(null)} style={{ flex: 1, padding: "11px 0", background: th.cardBorder, color: th.text, border: "none", borderRadius: 12, fontSize: 15, fontWeight: 900, cursor: "pointer" }}>{t.cancel}</button>
+                  <button onClick={() => { saveMedHistory(medHistory.filter((_, i) => i !== deleteEventIdx)); setDeleteEventIdx(null); showToast("🗑️ " + t.deleteEvent); }} style={{ flex: 1, padding: "11px 0", background: R, color: "#fff", border: "none", borderRadius: 12, fontSize: 15, fontWeight: 900, cursor: "pointer" }}>🗑️ {t.delete}</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+
+          {/* ── PARENT PANEL ── */}
+          {screen === "parent" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: 14, overflow: "auto" }}>
+              <button onClick={() => go("home")} style={{ background: th.card, color: th.text, border: "2px solid " + th.cardBorder, borderRadius: 999, padding: "10px 18px", fontSize: 17, fontWeight: 900, cursor: "pointer", alignSelf: "flex-start" }}>← {t.back}</button>
+              <div style={{ textAlign: "center", fontSize: "clamp(22px,7vw,40px)", fontWeight: 900, marginBottom: 12, color: th.text }}>🔒 {t.parent}</div>
+
+              {(parentPin && !parentUnlocked) ? (
+                <div style={{ background: th.card, borderRadius: 20, border: "2px solid " + th.cardBorder, padding: 20, display: "flex", flexDirection: "column", gap: 12, maxWidth: 340, alignSelf: "center", width: "100%" }}>
+                  <div style={{ fontSize: 17, fontWeight: 900, color: th.text, textAlign: "center" }}>🔐 {t.enterPin}</div>
+                  <input type="password" inputMode="numeric" value={pinInput} onChange={(e) => setPinInput(e.target.value)} style={{ width: "100%", padding: "12px 14px", borderRadius: 12, border: "2px solid " + th.cardBorder, fontSize: 22, textAlign: "center", letterSpacing: 6, fontFamily: "inherit", background: th.noteBg, color: th.text }} />
+                  <button onClick={() => { if (pinInput === parentPin) { setParentUnlocked(true); setPinInput(""); } else { showToast("⚠️ " + t.wrongPin); } }} style={{ width: "100%", borderRadius: 14, padding: "13px 0", background: G, color: "#fff", fontSize: 17, fontWeight: 900, cursor: "pointer", border: "none" }}>🔓 {t.unlock}</button>
+                </div>
+              ) : (
+                <div style={{ background: th.card, borderRadius: 20, border: "2px solid " + th.cardBorder, padding: 16 }}>
+                  <div style={{ fontSize: 17, fontWeight: 900, marginBottom: 10, color: th.text }}>📊 {t.todayReport}</div>
+                  {meds.map(m => (
+                    <div key={m.id} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid " + th.divider, fontSize: 15, fontWeight: 800, color: th.text }}>
+                      <span>💊 {m.name}</span>
+
+                      <span style={{ color: takenMeds[m.id] ? G : R }}>{takenMeds[m.id] ? "✅ " + t.takenText : "⏳ " + t.notTaken}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+
+          {/* ── SETTINGS ── */}
+          {screen === "settings" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: 14, overflow: "auto" }}>
+              <button onClick={() => go("home")} style={{ background: th.card, color: th.text, border: "2px solid " + th.cardBorder, borderRadius: 999, padding: "10px 18px", fontSize: 17, fontWeight: 900, cursor: "pointer", alignSelf: "flex-start", marginBottom: 4 }}>← {t.back}</button>
+              <div style={{ fontSize: 28, fontWeight: 900, textAlign: "center", marginBottom: 16, color: th.text }}>⚙️ {t.settings}</div>
+
+              {/* Language Section */}
+              <div style={{ background: th.card, borderRadius: 20, border: "2px solid " + th.cardBorder, padding: 16, marginBottom: 8 }}>
+                <div style={{ fontSize: 18, fontWeight: 900, marginBottom: 12, color: th.text }}>🌐 {t.language}</div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button onClick={() => { saveLang("ar"); showToast("✅ تم تغيير اللغة إلى العربية"); }} style={{
+                    flex: 1, borderRadius: 14, padding: "10px 0",
+                    background: lang === "ar" ? G : th.noteBg, color: lang === "ar" ? "#fff" : th.text,
+                    fontSize: 16, fontWeight: 900, cursor: "pointer", border: "2px solid " + (lang === "ar" ? G : th.cardBorder)
+                  }}>🇸🇦 العربية</button>
+                  <button onClick={() => { saveLang("en"); showToast("✅ Language changed to English"); }} style={{
+                    flex: 1, borderRadius: 14, padding: "10px 0",
+                    background: lang === "en" ? G : th.noteBg, color: lang === "en" ? "#fff" : th.text,
+                    fontSize: 16, fontWeight: 900, cursor: "pointer", border: "2px solid " + (lang === "en" ? G : th.cardBorder)
+                  }}>🇬🇧 English</button>
+                </div>
+              </div>
+
+              {/* Theme (Dark/Light) Section */}
+              <div style={{ background: th.card, borderRadius: 20, border: "2px solid " + th.cardBorder, padding: 16, marginBottom: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span style={{ fontSize: 18, fontWeight: 900, color: th.text }}>{dark ? "🌙" : "☀️"} {t.darkMode}</span>
+
+                  <label className="toggle-switch" style={{ margin: 0 }}>
+                    <input type="checkbox" checked={dark} onChange={(e) => { saveDark(e.target.checked); showToast((e.target.checked ? "🌙 " : "☀️ ") + t.themeChanged); }} />
+                    <span className="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Alarm Settings Section */}
+
+              <div style={{ background: th.card, borderRadius: 20, border: "2px solid " + th.cardBorder, padding: 16, marginBottom: 8 }}>
+                <div style={{ fontSize: 18, fontWeight: 900, marginBottom: 12, color: th.text }}>🔔 {t.alarmSettings}</div>
+
+                {/* Enable/Disable Alarm */}
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, paddingBottom: 12, borderBottom: "1px solid " + th.cardBorder }}>
+                  <span style={{ fontWeight: 800, fontSize: 16, color: th.text }}>{t.alarmEnabled}</span>
+                  <label className="toggle-switch" style={{ margin: 0 }}>
+                    <input type="checkbox" checked={alarmOn} onChange={(e) => { saveAlarmOn(e.target.checked); showToast(e.target.checked ? "✅ " + t.medEnabledMsg : "✅ " + t.medDisabledMsg); }} />
+                    <span className="toggle-slider"></span>
+                  </label>
+                </div>
+
+                {/* Alarm Type Selection */}
+                <div style={{ marginBottom: 14, paddingBottom: 12, borderBottom: "1px solid " + th.cardBorder }}>
+                  <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 8, color: th.text }}>{t.alarmType}</div>
+                  <select value={alarmType} onChange={(e) => { saveAlarmType(e.target.value); showToast("✅ " + t.alarmSaved); }} style={{ width: "100%", padding: "10px", borderRadius: 10, border: "2px solid " + th.cardBorder, fontSize: 16, fontWeight: 800, cursor: "pointer", direction: "rtl", background: th.noteBg, color: th.text }}>
+                    <option value="tone">🔊 {t.defaultTone}</option>
+                    <option value="voice">🎤 {t.userVoice}</option>
+                  </select>
+                </div>
+
+                {/* Voice Recording Section */}
+                {alarmType === "voice" && (
+                  <div style={{ marginBottom: 14, paddingBottom: 12, borderBottom: "1px solid " + th.cardBorder }}>
+                    <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 8, color: th.text }}>🎤 {t.recordVoice}</div>
+
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button onClick={startVoiceRecording} disabled={recording} style={{
+                        flex: 1, padding: "10px 0", borderRadius: 10, background: recording ? "#d9e6f2" : B,
+                        color: "#fff", fontWeight: 800, fontSize: 14, cursor: recording ? "not-allowed" : "pointer", border: "none"
+                      }}>{recording ? "⏻ " + t.recording : "▶ " + t.startRecording}</button>
+                      {recording && (
+                        <button onClick={stopVoiceRecording} style={{
+                          flex: 1, padding: "10px 0", borderRadius: 10, background: R,
+                          color: "#fff", fontWeight: 800, fontSize: 14, cursor: "pointer", border: "none"
+                        }}>⏹ {t.stopRecording}</button>
+                      )}
+                    </div>
+                    {alarmVoice && <div style={{ fontSize: 12, color: G, fontWeight: 800, marginTop: 6 }}>✅ صوت مسجل</div>}
+                  </div>
+                )}
+
+                {/* Test Alarm Button */}
+                <button onClick={() => { playAlarm(); showToast("🔔 اختبار المنبه..."); }} style={{
+                  width: "100%", padding: "12px 0", borderRadius: 10, background: B,
+                  color: "#fff", fontWeight: 900, fontSize: 16, cursor: "pointer", border: "none", marginBottom: 8
+                }}>🔔 {t.alarmTest}</button>
+
+                {/* Request Notification Permission */}
+                <button onClick={requestAlarmPermission} style={{
+                  width: "100%", padding: "12px 0", borderRadius: 10, background: "#7c3aed",
+                  color: "#fff", fontWeight: 900, fontSize: 16, cursor: "pointer", border: "none"
+                }}>📢 {t.alarmPermission}</button>
+              </div>
+
+              {/* PIN Protection Section */}
+              <div style={{ background: th.card, borderRadius: 20, border: "2px solid " + th.cardBorder, padding: 16, marginBottom: 8 }}>
+                <div style={{ fontSize: 18, fontWeight: 900, marginBottom: 12, color: th.text }}>🔐 {t.pinProtect}</div>
+                <input type="password" inputMode="numeric" placeholder="••••" value={newPin} onChange={(e) => setNewPin(e.target.value)} style={{ width: "100%", padding: "11px 14px", borderRadius: 12, border: "2px solid " + th.cardBorder, fontSize: 18, textAlign: "center", letterSpacing: 4, fontFamily: "inherit", background: th.noteBg, color: th.text, marginBottom: 6 }} />
+                <div style={{ fontSize: 12, color: th.subText, fontWeight: 700, marginBottom: 10 }}>{t.pinHint}</div>
+                <button onClick={() => { const p = (newPin || "").trim(); saveParentPin(p); setNewPin(""); setParentUnlocked(false); showToast(p ? "✅ " + t.pinSaved : "✅ " + t.pinRemoved); }} style={{ width: "100%", padding: "12px 0", borderRadius: 10, background: G, color: "#fff", fontWeight: 900, fontSize: 16, cursor: "pointer", border: "none" }}>💾 {t.save}</button>
+              </div>
+
+              {/* Backup / Restore Section */}
+              <div style={{ background: th.card, borderRadius: 20, border: "2px solid " + th.cardBorder, padding: 16, marginBottom: 8 }}>
+                <div style={{ fontSize: 18, fontWeight: 900, marginBottom: 12, color: th.text }}>💾 {t.dataBackup}</div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button onClick={handleExportData} style={{ flex: 1, padding: "12px 0", borderRadius: 10, background: B, color: "#fff", fontWeight: 900, fontSize: 15, cursor: "pointer", border: "none" }}>⬇️ {t.exportData}</button>
+                  <button onClick={() => fileInputRef.current && fileInputRef.current.click()} style={{ flex: 1, padding: "12px 0", borderRadius: 10, background: "#7c3aed", color: "#fff", fontWeight: 900, fontSize: 15, cursor: "pointer", border: "none" }}>⬆️ {t.importData}</button>
+                </div>
+                <input ref={fileInputRef} type="file" accept="application/json,.json" onChange={handleImportData} style={{ display: "none" }} />
+              </div>
+
+              {/* Save Button */}
+              <button onClick={() => { showToast("✅ " + t.alarmSaved); go("home"); }} style={{
+
+                width: "100%", borderRadius: 14, padding: "14px 0",
+                background: G, color: "#fff", fontSize: 18, fontWeight: 900,
+                cursor: "pointer", border: "none"
+              }}>✅ {t.save}</button>
+            </div>
+          )}
+
+          {/* Toast */}
+          {toast && <div className="toast">{toast}</div>}
+        </div>
+      );
+    }
+
+    ReactDOM.render(<App />, document.getElementById('app'));
+  </script>
+</body>
+</html>
